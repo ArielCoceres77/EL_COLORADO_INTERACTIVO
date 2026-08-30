@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>El Colorado Interactivo</title>
+<style>
+  :root{
+    --bermejo:#a8451f;      /* rojo del río */
+    --bermejo-2:#7c2f14;
+    --barranca:#b56b3a;     /* ocre barranca */
+    --chaco:#3f7d3a;        /* verde chaco */
+    --tucan:#ff8c1a;        /* pico del tucán */
+    --tinta:#1c130e;        /* panel oscuro cálido */
+    --tinta-2:#2a1d14;
+    --crema:#f4ead9;
+    --teal:#39b0a6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#16100c;
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--crema);
+    -webkit-tap-highlight-color:transparent;}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+
+  /* --- Carga --- */
+  #loader{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;
+    align-items:center;justify-content:center;z-index:50;
+    background:radial-gradient(circle at 50% 40%,#2a1a10,#0d0906);transition:opacity .6s}
+  #loader.hide{opacity:0;pointer-events:none}
+  .spin{width:46px;height:46px;border-radius:50%;
+    border:4px solid rgba(255,140,26,.25);border-top-color:var(--tucan);
+    animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #loader p{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:#e9c9a0;margin:0}
+
+  /* --- Encabezado --- */
+  #brand{position:fixed;top:16px;left:18px;z-index:20;pointer-events:none;
+    text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  #brand h1{margin:0;font-size:clamp(20px,3.4vw,34px);font-weight:800;letter-spacing:.01em;
+    line-height:1;color:#fff}
+  #brand h1 b{color:var(--tucan)}
+  #brand span{display:block;margin-top:5px;font-size:12px;letter-spacing:.22em;
+    text-transform:uppercase;color:#e7c39a;opacity:.9}
+
+  /* --- Ayuda --- */
+  #hint{position:fixed;top:16px;right:16px;z-index:20;max-width:230px;
+    background:rgba(20,12,8,.62);backdrop-filter:blur(6px);
+    border:1px solid rgba(255,140,26,.25);border-radius:14px;padding:11px 13px;
+    font-size:12.5px;line-height:1.5;color:#f0dcc4}
+  #hint b{color:var(--tucan)}
+
+  /* --- Botón Ingresar (maqueta actual) --- */
+  #enter{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:25;
+    display:flex;align-items:center;gap:12px;
+    background:linear-gradient(135deg,#2a1a10,#3a2214);
+    border:1px solid rgba(255,140,26,.4);border-radius:999px;
+    padding:9px 10px 9px 18px;box-shadow:0 10px 30px rgba(0,0,0,.5);
+    opacity:0;transition:opacity .35s,transform .35s;pointer-events:none}
+  #enter.show{opacity:1;pointer-events:auto}
+  #enter .lbl{display:flex;flex-direction:column;line-height:1.15}
+  #enter .lbl small{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#e0a86a}
+  #enter .lbl strong{font-size:14px;color:#fff;max-width:52vw;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  #enter button{border:0;cursor:pointer;font:inherit;font-weight:700;font-size:14px;
+    color:#20140c;background:var(--tucan);border-radius:999px;padding:9px 16px;
+    display:flex;align-items:center;gap:7px;transition:transform .15s,background .15s}
+  #enter button:hover{background:#ffa23f;transform:translateY(-1px)}
+  #enter button:active{transform:translateY(0)}
+
+  /* --- Lista de lugares --- */
+  #menu{position:fixed;right:16px;bottom:22px;z-index:22;width:250px;max-width:74vw;
+    background:rgba(18,11,7,.82);backdrop-filter:blur(8px);
+    border:1px solid rgba(255,140,26,.22);border-radius:16px;overflow:hidden;
+    box-shadow:0 12px 34px rgba(0,0,0,.5)}
+  #menu h2{margin:0;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:#e7c39a;padding:12px 14px;cursor:pointer;display:flex;justify-content:space-between;
+    align-items:center;user-select:none}
+  #menu h2 span{color:var(--tucan);transition:transform .3s}
+  #menu.closed ul{max-height:0}
+  #menu ul{list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto;
+    transition:max-height .35s ease}
+  #menu li{display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;
+    border-top:1px solid rgba(255,255,255,.05);font-size:13px;transition:background .15s}
+  #menu li:hover{background:rgba(255,140,26,.12)}
+  #menu li .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  #menu li .nm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+  #menu li .nm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f6e7d2;font-size:13px}
+  #menu li .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#b79a7f;font-size:10.5px}
+  #menu li .go{opacity:.6;font-size:13px}
+  #menu li.active{background:rgba(255,140,26,.18)}
+  #menu li.active .nm{color:#fff;font-weight:700}
+  #menu ul::-webkit-scrollbar{width:7px}
+  #menu ul::-webkit-scrollbar-thumb{background:rgba(255,140,26,.3);border-radius:8px}
+
+  /* --- Botón de modo --- */
+  #modeBtn{position:fixed;left:18px;bottom:22px;z-index:26;cursor:pointer;
+    font:inherit;font-weight:700;font-size:14px;color:#20140c;
+    background:var(--teal);border:0;border-radius:999px;padding:11px 18px;
+    box-shadow:0 8px 22px rgba(0,0,0,.45);transition:transform .15s,background .15s}
+  #modeBtn:hover{transform:translateY(-1px);background:#4bc7bc}
+
+  /* --- Pad de control en pantalla --- */
+  #pads{position:fixed;inset:0;z-index:24;pointer-events:none;
+    opacity:0;transition:opacity .3s}
+  #pads.show{opacity:1}
+  .cluster{position:fixed;bottom:76px;display:grid;pointer-events:none}
+  #padL{left:18px;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);
+    grid-template-areas:". up ." "left down right" ". . .";gap:6px}
+  #padR{right:18px;grid-auto-flow:row;gap:8px}
+  .pk{pointer-events:auto;-webkit-user-select:none;user-select:none;touch-action:none;
+    width:52px;height:52px;border-radius:14px;border:1px solid rgba(255,140,26,.35);
+    background:rgba(22,14,9,.72);color:#ffd9a8;font-size:20px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-shadow:0 6px 16px rgba(0,0,0,.4);transition:background .1s,transform .1s}
+  .pk.act{background:var(--tucan);color:#20140c;transform:scale(.94)}
+  .pk small{font-size:9px;letter-spacing:.05em;margin-top:1px}
+  .pk-alt{width:60px;height:52px}
+  .pk-up{grid-area:up}.pk-left{grid-area:left}.pk-right{grid-area:right}.pk-down{grid-area:down}
+
+  @media (max-width:640px){
+    #hint{display:none}
+    #brand h1{font-size:19px}
+    #modeBtn{bottom:auto;top:14px;right:14px;left:auto;padding:9px 14px;font-size:13px}
+    #menu{top:58px;right:14px;bottom:auto;width:190px}
+    #menu ul{max-height:34vh}
+    #enter{bottom:calc(150px + env(safe-area-inset-bottom))}
+    .cluster{bottom:calc(16px + env(safe-area-inset-bottom))}
+    #padL{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px)}
+    .pk{width:48px;height:48px}
+    .pk-alt{width:56px;height:48px}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="loader"><div class="spin"></div><p>Preparando El Colorado…</p></div>
+
+<div id="brand">
+  <h1>El Colorado <b>Interactivo</b></h1>
+  <span>Aprendé jugando · DIA</span>
+</div>
+
+<div id="hint">
+  <div id="hintAuto">
+    🐦 El tucán vuela solo de maqueta en maqueta.<br>
+    <b>Arrastrá</b> para girar 360° · <b>rueda / pellizco</b> para acercar · <b>tocá una maqueta</b> para entrar · <b>🕹 Manejar</b> para pilotearlo.
+  </div>
+  <div id="hintManual" style="display:none">
+    🕹 <b>Vos manejás.</b> <b>↑</b> avanzar · <b>↓</b> frenar · <b>← →</b> girar · <b>Espacio</b> subir · <b>Shift / C</b> bajar.<br>
+    Acercate a una maqueta para <b>posarte</b> y tocá <b>Ingresar</b> (o <b>Enter</b>).
+  </div>
+</div>
+
+<div id="enter">
+  <div class="lbl"><small>El tucán se posó en</small><strong id="enterName">—</strong></div>
+  <button id="enterBtn">Ingresar ↗</button>
+</div>
+
+<button id="modeBtn">🕹 Manejar</button>
+
+<div id="pads">
+  <div class="cluster" id="padL">
+    <button class="pk pk-up"    data-k="fwd" aria-label="avanzar">▲</button>
+    <button class="pk pk-left"  data-k="left" aria-label="girar izquierda">◀</button>
+    <button class="pk pk-right" data-k="right" aria-label="girar derecha">▶</button>
+    <button class="pk pk-down"  data-k="back" aria-label="frenar">▼</button>
+  </div>
+  <div class="cluster" id="padR">
+    <button class="pk pk-alt" data-k="up" aria-label="subir">⤒<small>subir</small></button>
+    <button class="pk pk-alt" data-k="down" aria-label="bajar">⤓<small>bajar</small></button>
+  </div>
+</div>
+
+<div id="menu" class="closed">
+  <h2 id="menuHead">Lugares <span id="menuArrow">▾</span></h2>
+  <ul id="menuList"></ul>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================
+   EL COLORADO INTERACTIVO — maqueta 3D con tucán volador
+   ============================================================ */
+
+const LUGARES = [
+  // --- ribera norte ---
+  {place:'Plazoleta',                 n:'', url:'https://andrealorena934-sudo.github.io/PLAZOLETA/',                                x:-55, z:20, style:'plazoleta',   color:0x4c9e57},
+  {place:'Muro de Fuego',             n:'', url:'https://davidsaade04-prog.github.io/Muro-de-Fuego1/',                             x:-33, z:28, style:'muro',        color:0x9a3b1f},
+  {place:'El Cámping',                n:'', url:'https://beludellamea-cmyk.github.io/Camping.ElColorado/',                         x:-11, z:20, style:'camping',     color:0x3f7d3a},
+  {place:'El Instituto Viejo',        n:'', url:'https://ocampoguillermo.github.io/ISDF/',                                         x:11,  z:28, style:'instituto',   color:0xc7a24a},
+  {place:'La Desmontadora',           n:'', url:'https://belukibish-del.github.io/-Desmotadora-Oficial/',                          x:33,  z:20, style:'desmontadora',color:0x8a8f96},
+  {place:'El Mástil',                 n:'', url:'https://mariangelrolon5-ui.github.io/El-alma-de-la-Plaza-El-Colorado-1945/',      x:55,  z:28, style:'mastil',      color:0x3f79c4},
+  // --- ribera sur ---
+  {place:'Monumento a los Brasileros',n:'', url:'https://belukibish-del.github.io/mision-1964/',                                   x:-55, z:-20, style:'monumento',  color:0xbca86a},
+  {place:'Comisaría Bermejo',         n:'', url:'https://vitoloza.github.io/Comisar-a-Bermejo/',                                   x:-33, z:-28, style:'comisaria',  color:0x2f6fb0},
+  {place:'Plaza Gral San Martín',     n:'', url:'https://araxyoongi-oss.github.io/Plaza-Gral-San-Martin/',                         x:-11, z:-20, style:'plaza_sm',   color:0x4c9e57},
+  {place:'Ecos del Pabellón',         n:'', url:'https://guadagutierrez16-oss.github.io/El-Colorado-Ecos-del-Pabell-n/',          x:11,  z:-28, style:'pabellon',   color:0xc0468f},
+  {place:'Luces del Progreso',        n:'', url:'https://marielgalli67-blip.github.io/El-Colorado-1949.-Las-luces-del-Progreso/', x:33,  z:-20, style:'luces',      color:0xe0a52f},
+  {place:'Paseo Costanero',           n:'', url:'https://melinaacosta321-glitch.github.io/Paseo-costanero/',                       x:55,  z:-28, style:'costanero',  color:0x39b0a6},
+  {place:'Bienvenida al Pueblo',      n:'', url:'https://arielcoceres77.github.io/el-umbral-de-la-perla/',                        x:0,   z:-42, style:'portal',     color:0x7a4fd0},
+];
+
+let scene, camera, renderer, raycaster, pointer;
+let water, waterGeo, toucan, wings={l:null,r:null}, feetGrip;
+const maquetas = [];        // {group, data, perchY, baseMats, glow}
+const labels = [];
+let hovered = null;
+const clock = new THREE.Clock();
+
+/* ---- órbita manual (sin OrbitControls en r128) ---- */
+const orbit = { target:new THREE.Vector3(0,6,0), radius:96, theta:Math.PI, phi:1.02,
+                minR:34, maxR:150, autoIdle:0 };
+let dragging=false, moved=false, lastX=0, lastY=0, pinchDist=0;
+
+function init(){
+  scene = new THREE.Scene();
+  scene.background = skyTexture();
+  scene.fog = new THREE.Fog(0xdcc7a8, 120, 320);
+
+  camera = new THREE.PerspectiveCamera(52, innerWidth/innerHeight, 0.1, 800);
+  placeCamera();
+
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.getElementById('app').appendChild(renderer.domElement);
+
+  raycaster = new THREE.Raycaster();
+  pointer = new THREE.Vector2();
+
+  // luces
+  const hemi = new THREE.HemisphereLight(0xfff2d8, 0x5a3d24, 0.85);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff0d0, 1.15);
+  sun.position.set(-60, 90, 40);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048,2048);
+  const d=110; const s=sun.shadow.camera;
+  s.left=-d; s.right=d; s.top=d; s.bottom=-d; s.near=10; s.far=260;
+  scene.add(sun);
+  scene.add(new THREE.AmbientLight(0x704a30, 0.35));
+
+  buildLand();
+  buildRiver();
+  buildBridge();
+  buildHills();
+  buildDistantSign();
+  buildSkyTitle();
+  LUGARES.forEach((L,i)=>buildMaqueta(L,i));
+  buildToucan();
+  buildMenu();
+  setupControls();
+
+  // flujo del tucán
+  tour.from = maquetas[tour.i].perchPoint().clone();
+  tour.to   = maquetas[tour.i].perchPoint().clone();
+  tour.phase = 'perch'; tour.timer = 1.2;
+  setEnter(maquetas[tour.i]);
+
+  addPointerEvents();
+  window.addEventListener('resize', onResize);
+
+  setTimeout(()=>document.getElementById('loader').classList.add('hide'), 500);
+}
+
+/* ---------- cielo (gradiente cálido de cielo chaqueño) ---------- */
+function skyTexture(){
+  const c=document.createElement('canvas'); c.width=16; c.height=256;
+  const g=c.getContext('2d').createLinearGradient(0,0,0,256);
+  g.addColorStop(0,'#5aa9d6'); g.addColorStop(.45,'#bfe0e6');
+  g.addColorStop(.72,'#f4e3c2'); g.addColorStop(1,'#f0cf9f');
+  const ctx=c.getContext('2d'); ctx.fillStyle=g; ctx.fillRect(0,0,16,256);
+  const t=new THREE.CanvasTexture(c); return t;
+}
+
+/* ---------- terreno + barrancas ---------- */
+function buildLand(){
+  const grassTop = new THREE.MeshStandardMaterial({color:0x5c8f43, roughness:.95});
+  const barranca = new THREE.MeshStandardMaterial({color:0xb56b3a, roughness:1});
+  const under    = new THREE.MeshStandardMaterial({color:0x6e3d22, roughness:1});
+  // [ +x, -x, +y(top), -y, +z, -z ]
+  const mats = [barranca,barranca,grassTop,under,barranca,barranca];
+
+  function bank(cz){
+    const g=new THREE.BoxGeometry(150,10,52,1,1,1);
+    const m=new THREE.Mesh(g, mats);
+    m.position.set(0,-5,cz); m.receiveShadow=true; scene.add(m);
+    // borde de barranca irregular (bloques ocres al filo del río)
+    const edgeZ = cz>0 ? cz-26 : cz+26;
+    for(let x=-70;x<=70;x+=10){
+      const h=1.4+Math.random()*1.6;
+      const b=new THREE.Mesh(new THREE.BoxGeometry(10.4,h,3+Math.random()*2),
+        new THREE.MeshStandardMaterial({color:0xa85d31, roughness:1}));
+      b.position.set(x, -h/2+0.15, edgeZ + (cz>0?0.5:-0.5));
+      b.rotation.y=(Math.random()-.5)*.2; b.castShadow=true; b.receiveShadow=true; scene.add(b);
+    }
+  }
+  bank(33);   // barranca norte
+  bank(-33);  // barranca sur
+
+  // pasto lejano
+  const far=new THREE.Mesh(new THREE.PlaneGeometry(900,900),
+    new THREE.MeshStandardMaterial({color:0x6f9a4d, roughness:1}));
+  far.rotation.x=-Math.PI/2; far.position.y=-0.05; far.receiveShadow=true; scene.add(far);
+}
+
+/* ---------- río Bermejo con oleaje ---------- */
+function buildRiver(){
+  waterGeo = new THREE.PlaneGeometry(150, 14, 110, 16);
+  const mat = new THREE.MeshStandardMaterial({
+    color:0xa8451f, roughness:.35, metalness:.15,
+    emissive:0x5a1e0c, emissiveIntensity:.25 });
+  water = new THREE.Mesh(waterGeo, mat);
+  water.rotation.x=-Math.PI/2; water.position.y=-1.4; water.receiveShadow=true;
+  scene.add(water);
+  // orilla de espuma clara
+  const foam=new THREE.Mesh(new THREE.PlaneGeometry(150,15.4),
+    new THREE.MeshBasicMaterial({color:0xd98a5a, transparent:true, opacity:.35}));
+  foam.rotation.x=-Math.PI/2; foam.position.y=-1.55; scene.add(foam);
+}
+
+/* ---------- puente sobre el río ---------- */
+function buildBridge(){
+  const g=new THREE.Group();
+  const wood=new THREE.MeshStandardMaterial({color:0x7a4a28, roughness:.8});
+  const steel=new THREE.MeshStandardMaterial({color:0x9a9088, roughness:.5, metalness:.4});
+  // tablero
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(7,0.5,30), wood);
+  deck.position.y=0.6; deck.castShadow=true; g.add(deck);
+  // pilares
+  [[-11,-3.4],[11,-3.4],[-11,3.4],[11,3.4]].forEach(([z,x])=>{
+    const p=new THREE.Mesh(new THREE.BoxGeometry(1.1,4,1.1), steel);
+    p.position.set(x,-1.2,z); p.castShadow=true; g.add(p);
+  });
+  // barandas + arco de vigas
+  [-3.6,3.6].forEach(sx=>{
+    for(let z=-13;z<=13;z+=3.25){
+      const post=new THREE.Mesh(new THREE.BoxGeometry(.25,1.4,.25), steel);
+      post.position.set(sx,1.4,z); g.add(post);
+    }
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.28,.28,30), steel);
+    rail.position.set(sx,2.1,0); g.add(rail);
+    // arco superior
+    const N=14;
+    for(let i=0;i<N;i++){
+      const zz=-13+(i/(N-1))*26;
+      const yy=2.1+Math.sin((i/(N-1))*Math.PI)*3.2;
+      const bar=new THREE.Mesh(new THREE.BoxGeometry(.2,.6,2.2), steel);
+      bar.position.set(sx,yy,zz); bar.rotation.x=(i/(N-1)-.5)*1.4; g.add(bar);
+    }
+  });
+  scene.add(g);
+}
+
+/* ---------- lomas de fondo (solo lejos, nunca delante de las maquetas) ---------- */
+function buildHills(){
+  const m=new THREE.MeshStandardMaterial({color:0x6b9147, roughness:1});
+  // posiciones fijas bien afuera del área jugable (|x|>95 o |z|>75)
+  const spots=[
+    [-150,150],[-80,180],[0,200],[80,185],[150,150],   // arco norte (detrás del cartel)
+    [175,40],[-175,40],[185,-30],[-185,-30],            // laterales lejanos
+    [130,-140],[-130,-140],[0,-175]                     // fondo sur, bien atrás de la cámara
+  ];
+  spots.forEach(([x,z],i)=>{
+    const r=22+((i*7)%16);
+    const h=new THREE.Mesh(new THREE.SphereGeometry(r,14,10,0,Math.PI*2,0,Math.PI/2), m);
+    h.position.set(x,-6,z); scene.add(h);
+  });
+}
+
+/* ---------- título en el cielo ---------- */
+function buildSkyTitle(){
+  const c=document.createElement('canvas'); c.width=1600; c.height=420;
+  const x=c.getContext('2d');
+  x.textAlign='center'; x.textBaseline='middle';
+  x.shadowColor='rgba(0,0,0,.55)'; x.shadowBlur=26; x.shadowOffsetY=10;
+  x.fillStyle='#fff4df'; x.font='900 150px "Trebuchet MS",sans-serif';
+  x.fillText('El Colorado', 800, 150);
+  x.fillStyle='#ff9b33'; x.font='900 150px "Trebuchet MS",sans-serif';
+  x.fillText('INTERACTIVO', 800, 310);
+  const tex=new THREE.CanvasTexture(c);
+  const title=new THREE.Mesh(new THREE.PlaneGeometry(84,22),
+    new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+  title.position.set(0,54,26); title.rotation.y=Math.PI;
+  scene.add(title);
+}
+
+/* ---------- cartel lejano: "El Colorado Interactivo" ---------- */
+function buildDistantSign(){
+  const c=document.createElement('canvas'); c.width=1024; c.height=288;
+  const x=c.getContext('2d');
+  // fondo madera
+  const g=x.createLinearGradient(0,0,0,288);
+  g.addColorStop(0,'#7a4a28'); g.addColorStop(1,'#5a3419');
+  x.fillStyle=g; roundRect(x,8,8,1008,272,26); x.fill();
+  x.lineWidth=8; x.strokeStyle='#ff8c1a'; roundRect(x,8,8,1008,272,26); x.stroke();
+  x.textAlign='center'; x.textBaseline='middle';
+  x.fillStyle='#ffe6c2'; x.font='800 96px "Trebuchet MS", sans-serif';
+  x.fillText('El Colorado', 512, 108);
+  x.fillStyle='#ff9b33'; x.font='800 96px "Trebuchet MS", sans-serif';
+  x.fillText('INTERACTIVO', 512, 210);
+  const tex=new THREE.CanvasTexture(c);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(64,18),
+    new THREE.MeshBasicMaterial({map:tex, transparent:true, fog:true}));
+  sign.position.set(0, 20, 118); scene.add(sign);
+  // postes
+  const wood=new THREE.MeshStandardMaterial({color:0x5a3419});
+  [-24,24].forEach(px=>{
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(1,1,26,10), wood);
+    p.position.set(px,7,118); scene.add(p);
+  });
+}
+
+/* ============================================================
+   MAQUETAS  (una arquitectura distinta por lugar)
+   ============================================================ */
+function buildMaqueta(L, i){
+  const g=new THREE.Group();
+  g.position.set(L.x, 0, L.z);
+
+  // isla / base
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(7,7.6,2.2,24),
+    new THREE.MeshStandardMaterial({color:0x5f8f44, roughness:1}));
+  base.position.y=1.1; base.receiveShadow=true; g.add(base);
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(7.6,8.4,1.4,24),
+    new THREE.MeshStandardMaterial({color:0xa85d31, roughness:1}));
+  skirt.position.y=-0.1; g.add(skirt);
+
+  const col=new THREE.Color(L.color);
+  const roofCol=new THREE.Color(L.color).offsetHSL(0,.05,-.18);
+  const bodyMat=new THREE.MeshStandardMaterial({color:col, roughness:.75});
+  const roofMat=new THREE.MeshStandardMaterial({color:roofCol, roughness:.8});
+  const trim=new THREE.MeshStandardMaterial({color:0xf4ead9, roughness:.7});
+  const glowMat=new THREE.MeshStandardMaterial({color:col, emissive:col,
+    emissiveIntensity:0, roughness:.5}); // techo/acento que "brilla" al posarse
+
+  const B = new THREE.Group(); B.position.y=2.2; g.add(B); // sobre la base
+  let top=6; // altura para posar el tucán
+
+  const box=(w,h,d,m,y)=>{const e=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+    e.position.y=y; e.castShadow=true; e.receiveShadow=true; B.add(e); return e;};
+  const cyl=(r1,r2,h,m,y,seg)=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg||18),m);
+    e.position.y=y; e.castShadow=true; B.add(e); return e;};
+  const tree=(x,z,h=2.6)=>{
+    const tr=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,h,8),
+      new THREE.MeshStandardMaterial({color:0x6b4326})); tr.position.set(x,h/2,z); B.add(tr);
+    const fol=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),
+      new THREE.MeshStandardMaterial({color:0x3c7a34,roughness:1}));
+    fol.position.set(x,h+.5,z); fol.scale.y=.9; fol.castShadow=true; B.add(fol);
+  };
+  const pine=(x,z)=>{
+    const tr=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,1,8),
+      new THREE.MeshStandardMaterial({color:0x6b4326})); tr.position.set(x,.5,z); B.add(tr);
+    const gm=new THREE.MeshStandardMaterial({color:0x2f6d33,roughness:1});
+    const c1=new THREE.Mesh(new THREE.ConeGeometry(1,1.6,8),gm); c1.position.set(x,1.5,z); B.add(c1);
+    const c2=new THREE.Mesh(new THREE.ConeGeometry(.75,1.3,8),gm); c2.position.set(x,2.3,z); B.add(c2);
+  };
+  const lampPost=(x,z,arr)=>{
+    cyl(.09,.11,3,trim,1.5,8).position.set(x,0,z);
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.32,10,10),
+      new THREE.MeshStandardMaterial({color:0xfff2c0,emissive:0xffdd66,emissiveIntensity:.7}));
+    bulb.position.set(x,3.05,z); B.add(bulb); if(arr)arr.push(bulb);
+  };
+
+  switch(L.style){
+    case 'plazoleta':{ // plaza chica con cantero y farol central
+      cyl(4.4,4.7,0.5,new THREE.MeshStandardMaterial({color:0xcaa27a,roughness:1}),0.25,28);
+      cyl(1.4,1.6,0.6,new THREE.MeshStandardMaterial({color:0x7aa15a}),0.75,16);
+      cyl(.28,.34,2.4,trim,2,10);
+      const ball=new THREE.Mesh(new THREE.SphereGeometry(.5,14,14),glowMat); ball.position.y=3.4; B.add(ball);
+      tree(-3,-2.6); tree(3,2.6); tree(3,-2.6); tree(-3,2.6);
+      top=4.4; break; }
+
+    case 'muro':{ // muro de piedra con fuego
+      box(7,3,1.2,new THREE.MeshStandardMaterial({color:0x7c5a44,roughness:1}),1.7);
+      for(let wx=-3;wx<=3;wx+=1.5) box(0.9,0.8,1.2,glowMat,3.6).position.x=wx;
+      const fire=[];
+      for(let fx=-2.5;fx<=2.5;fx+=1.25){
+        const fl=new THREE.Mesh(new THREE.ConeGeometry(.5,1.6,8),
+          new THREE.MeshStandardMaterial({color:0xff6a1a,emissive:0xff3a00,emissiveIntensity:1,roughness:.4}));
+        fl.position.set(fx,4.6,0); B.add(fl); fire.push(fl);
+      }
+      g.userData.fire=fire; glowMat.color.set(0xff6a1a); glowMat.emissive.set(0xff3a00);
+      top=5.8; break; }
+
+    case 'camping':{ // carpas + fogata + pinos
+      const t1=cyl(0,1.7,2,new THREE.MeshStandardMaterial({color:col,roughness:.85}),1,4);
+      t1.position.set(-2.2,1,.3); t1.rotation.y=Math.PI/4;
+      const t2=cyl(0,1.5,1.8,glowMat,.9,4); t2.position.set(2,.9,-.4); t2.rotation.y=Math.PI/4;
+      cyl(.7,.7,.3,new THREE.MeshStandardMaterial({color:0x5a3a22}),.4,10).position.set(0,0,2.4);
+      const fire=[]; const fl=new THREE.Mesh(new THREE.ConeGeometry(.6,1.5,8),
+        new THREE.MeshStandardMaterial({color:0xff7a1a,emissive:0xff4a00,emissiveIntensity:1}));
+      fl.position.set(0,1.2,2.4); B.add(fl); fire.push(fl); g.userData.fire=fire;
+      pine(-3.6,2.6); pine(3.6,2.8); pine(0,-3.4);
+      top=4; break; }
+
+    case 'instituto':{ // instituto viejo: fachada con columnas y frontón
+      box(8,5,5,bodyMat,2.5);
+      for(let cx=-3;cx<=3;cx+=1.5) cyl(.34,.34,4.2,trim,2.1,10).position.set(cx,0,2.4);
+      box(8.2,.8,5.4,trim,4.7);
+      const ped=cyl(0,4.4,1.4,glowMat,5.6,3); ped.rotation.y=Math.PI/2; ped.scale.z=.32;
+      for(let wx=-2.5;wx<=2.5;wx+=2.5)
+        box(1,1.4,.2,new THREE.MeshStandardMaterial({color:0x2a3550}),3).position.set(wx,0,2.55);
+      top=7; break; }
+
+    case 'desmontadora':{ // galpón industrial + chimenea + fardos + humo
+      box(7,3.4,5,new THREE.MeshStandardMaterial({color:0x9aa0a6,roughness:.8,metalness:.2}),1.9);
+      const roof=cyl(0,4.1,1.5,glowMat,4.4,4); roof.rotation.y=Math.PI/4; roof.scale.z=.6;
+      cyl(.55,.7,6,new THREE.MeshStandardMaterial({color:0x7a3b2a}),4,12).position.set(2.6,0,-1.6);
+      for(let k=0;k<3;k++){const b=box(1,1,1,new THREE.MeshStandardMaterial({color:0xf2efe6}),.6);
+        b.position.set(-3+k*.25,.6,3+k*.9);}
+      const smoke=[];
+      for(let k=0;k<3;k++){const s=new THREE.Mesh(new THREE.SphereGeometry(.6,8,8),
+        new THREE.MeshStandardMaterial({color:0xbfbfbf,transparent:true,opacity:.5}));
+        s.position.set(2.6,7+k*1.3,-1.6); s.userData.base=7; B.add(s); smoke.push(s);}
+      g.userData.smoke=smoke; top=6.6; break; }
+
+    case 'mastil':{ // mástil con bandera argentina ondeando
+      cyl(2.2,2.6,.8,new THREE.MeshStandardMaterial({color:0xcaa27a}),.4,20);
+      cyl(.6,.7,1.2,glowMat,1.2,12);
+      cyl(.16,.2,9,trim,5.4,10);
+      const flag=new THREE.Group(); flag.position.set(.2,8.6,0); B.add(flag);
+      [0x74b6e0,0xffffff,0x74b6e0].forEach((c,k)=>{
+        const st=new THREE.Mesh(new THREE.BoxGeometry(2.4,.5,.05),
+          new THREE.MeshStandardMaterial({color:c})); st.position.set(1.3,.55-k*.5,0); flag.add(st);});
+      g.userData.flag=flag; g.userData.flagPh=Math.random()*6; top=9.6; break; }
+
+    case 'monumento':{ // obelisco sobre pedestal (misión brasilera 1964)
+      box(3.4,1.2,3.4,new THREE.MeshStandardMaterial({color:0xbfae86}),.6);
+      box(2.2,1.4,2.2,new THREE.MeshStandardMaterial({color:0xa89a72}),1.9);
+      cyl(.7,1,5.5,glowMat,5.2,4);
+      cyl(0,.7,1,glowMat,8.3,4);
+      box(1.4,.8,.1,trim,2.4).position.z=1.15;
+      tree(-3,2.6); tree(3,-2.6); top=9; break; }
+
+    case 'comisaria':{ // comisaría: edificio + baliza azul + bandera
+      box(7,3.6,5,bodyMat,1.8);
+      box(7.4,.6,5.4,glowMat,3.9);
+      box(2.2,1.2,.2,trim,1.7).position.z=2.6;
+      box(1.2,1.8,.25,new THREE.MeshStandardMaterial({color:0x2a3550}),1.5).position.set(0,0,2.5);
+      const beacon=new THREE.Mesh(new THREE.SphereGeometry(.4,10,10),
+        new THREE.MeshStandardMaterial({color:0x3aa0ff,emissive:0x1a6cff,emissiveIntensity:1}));
+      beacon.position.set(0,4.6,0); B.add(beacon); g.userData.lamps=[beacon];
+      cyl(.1,.1,4.5,trim,2.2,8).position.set(3,0,2.2);
+      const flag=new THREE.Group(); flag.position.set(3,4.2,2.2); B.add(flag);
+      const fl=new THREE.Mesh(new THREE.BoxGeometry(1.6,1,.05),
+        new THREE.MeshStandardMaterial({color:0x74b6e0})); fl.position.set(.8,0,0); flag.add(fl);
+      g.userData.flag=flag; g.userData.flagPh=1.5; top=6.4; break; }
+
+    case 'plaza_sm':{ // plaza con estatua ecuestre (San Martín)
+      cyl(4.5,4.8,.5,new THREE.MeshStandardMaterial({color:0xcaa27a}),.25,28);
+      box(2,1.6,2,new THREE.MeshStandardMaterial({color:0xa89a72}),1.3);
+      glowMat.color.set(0x6e5a3a); glowMat.emissive.set(0xffb020);
+      box(1.9,.9,.7,glowMat,2.9);
+      box(.35,.9,.35,glowMat,2.3).position.set(-.6,0,0);
+      box(.35,.9,.35,glowMat,2.3).position.set(.6,0,0);
+      const neck=box(.4,.9,.4,glowMat,3.4); neck.position.set(.85,0,0); neck.rotation.z=-.5;
+      box(.4,1,.4,glowMat,3.9).position.set(.1,0,0);
+      tree(-3.5,2.6); tree(3.5,-2.6); tree(3.5,2.6); tree(-3.5,-2.6);
+      top=5; break; }
+
+    case 'pabellon':{ // glorieta / kiosco de música hexagonal
+      cyl(3.6,4,.8,new THREE.MeshStandardMaterial({color:0xcaa27a}),.5,12);
+      for(let k=0;k<6;k++){const a=k/6*Math.PI*2;
+        cyl(.18,.18,3.2,trim,2.5,8).position.set(Math.cos(a)*3,0,Math.sin(a)*3);}
+      cyl(0,4,1.8,glowMat,5,6);
+      const finial=new THREE.Mesh(new THREE.SphereGeometry(.35,10,10),trim);
+      finial.position.y=6.1; B.add(finial); top=6.4; break; }
+
+    case 'luces':{ // usina + faroles (electrificación 1949)
+      box(4.5,3,4,bodyMat,1.7);
+      box(4.9,.5,4.4,glowMat,3.4);
+      cyl(.3,.4,4,trim,4,8).position.set(1.4,0,0);
+      const lamps=[];
+      const beacon=new THREE.Mesh(new THREE.SphereGeometry(.5,12,12),
+        new THREE.MeshStandardMaterial({color:0xfff3c0,emissive:0xffcf3f,emissiveIntensity:1}));
+      beacon.position.set(1.4,6.2,0); B.add(beacon); lamps.push(beacon);
+      lampPost(-3,3,lamps); lampPost(3,-3,lamps);
+      g.userData.lamps=lamps; top=6.8; break; }
+
+    case 'costanero':{ // paseo costanero: deck + baranda + faroles
+      box(8,.5,3.4,new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.9}),.5);
+      for(let px=-3.6;px<=3.6;px+=1.2) cyl(.08,.08,1.2,trim,1.1,6).position.set(px,0,1.5);
+      box(8,.16,.16,glowMat,1.7).position.z=1.5;
+      box(1.6,.3,.5,trim,1).position.set(0,0,-.6);
+      const lamps=[]; lampPost(-3,-1,lamps); lampPost(3,-1,lamps); g.userData.lamps=lamps;
+      tree(-3.7,-1.2,2.3); tree(3.7,-1.2,2.3); top=3.8; break; }
+
+    case 'portal':{ // Bienvenida al pueblo — pórtico de acceso
+      box(1.1,6,1.1,bodyMat,3).position.x=-3.2;
+      box(1.1,6,1.1,bodyMat,3).position.x= 3.2;
+      box(8,1.3,1.3,glowMat,6.3);
+      // cartelón "¡Bienvenidos!"
+      const sc=document.createElement('canvas'); sc.width=512; sc.height=180;
+      const sx=sc.getContext('2d');
+      sx.fillStyle='#3a2416'; roundRect(sx,6,6,500,168,22); sx.fill();
+      sx.lineWidth=8; sx.strokeStyle='#ffcf3f'; roundRect(sx,6,6,500,168,22); sx.stroke();
+      sx.textAlign='center'; sx.textBaseline='middle';
+      sx.fillStyle='#ffe6c2'; sx.font='800 62px "Trebuchet MS",sans-serif'; sx.fillText('¡BIENVENIDOS!',256,66);
+      sx.fillStyle='#ffcf3f'; sx.font='700 36px "Trebuchet MS",sans-serif'; sx.fillText('a El Colorado',256,124);
+      const stex=new THREE.CanvasTexture(sc);
+      const sign=new THREE.Mesh(new THREE.PlaneGeometry(6.4,2.2),
+        new THREE.MeshBasicMaterial({map:stex,transparent:true,side:THREE.DoubleSide}));
+      sign.position.set(0,3.7,.7); B.add(sign);
+      const pearl=new THREE.Mesh(new THREE.SphereGeometry(.7,16,16),
+        new THREE.MeshStandardMaterial({color:0xfdf3e3,roughness:.1,metalness:.4,emissive:0xffe8c0,emissiveIntensity:.35}));
+      pearl.position.set(0,7.3,0); B.add(pearl);
+      tree(-4.3,-2.5,2.4); tree(4.3,2.5,2.4);
+      top=8.2; break; }
+  }
+
+  // sombra en base
+  base.castShadow=true;
+
+  // etiqueta con el nombre del lugar (y el grupo debajo)
+  const label = makeLabel(L.place, L.n, L.color);
+  label.position.set(L.x, top+2.4, L.z);
+  scene.add(label); labels.push(label);
+
+  scene.add(g);
+  const rec = {
+    group:g, data:L, glow:glowMat, label,
+    baseTop: top,
+    perchPoint: ()=> new THREE.Vector3(L.x, top+0.9, L.z),
+  };
+  g.traverse(o=>{ if(o.isMesh){ o.userData.maqueta = rec; }});
+  base.userData.maqueta = rec; skirt.userData.maqueta = rec;
+  maquetas.push(rec);
+}
+
+/* etiqueta flotante: nombre del lugar + grupo */
+function makeLabel(place, group, color){
+  const c=document.createElement('canvas'); c.width=512; c.height=180;
+  const x=c.getContext('2d');
+  const hex='#'+new THREE.Color(color).getHexString();
+  x.fillStyle='rgba(20,12,8,.86)'; roundRect(x,6,10,500,120,30); x.fill();
+  x.lineWidth=6; x.strokeStyle=hex; roundRect(x,6,10,500,120,30); x.stroke();
+  // punterito
+  x.beginPath(); x.moveTo(236,130); x.lineTo(276,130); x.lineTo(256,158); x.closePath();
+  x.fillStyle='rgba(20,12,8,.86)'; x.fill();
+  x.textAlign='center';
+  if(!group){
+    x.fillStyle='#ffe6c2'; x.textBaseline='middle';
+    let fs=54; x.font='800 '+fs+'px "Trebuchet MS",sans-serif';
+    while(x.measureText(place).width>456 && fs>24){fs-=2; x.font='800 '+fs+'px "Trebuchet MS",sans-serif';}
+    x.fillText(place,256,70);
+  } else {
+  // lugar (grande)
+  x.fillStyle='#ffe6c2'; x.textBaseline='middle';
+  let fs=52; x.font='800 '+fs+'px "Trebuchet MS",sans-serif';
+  while(x.measureText(place).width>456 && fs>26){fs-=2; x.font='800 '+fs+'px "Trebuchet MS",sans-serif';}
+  x.fillText(place,256,54);
+  // grupo (chico)
+  x.fillStyle=hex; let gs=26; x.font='700 '+gs+'px "Trebuchet MS",sans-serif';
+  while(x.measureText(group).width>456 && gs>16){gs-=2; x.font='700 '+gs+'px "Trebuchet MS",sans-serif';}
+  x.fillText(group,256,98);
+  }
+  const tex=new THREE.CanvasTexture(c);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:true}));
+  sp.scale.set(10,3.5,1);
+  return sp;
+}
+
+/* ============================================================
+   TUCÁN
+   ============================================================ */
+function buildToucan(){
+  toucan=new THREE.Group();
+  const black=new THREE.MeshStandardMaterial({color:0x1c1c1c, roughness:.45});
+  const white=new THREE.MeshStandardMaterial({color:0xfaf4ea, roughness:.6});
+  const orange=new THREE.MeshStandardMaterial({color:0xff8c1a, roughness:.4});
+  const redB=new THREE.MeshStandardMaterial({color:0xd23b1a, roughness:.4});
+  const teal=new THREE.MeshBasicMaterial({color:0x2fbfae});
+
+  // cuerpo
+  const body=new THREE.Mesh(new THREE.SphereGeometry(1,18,16),black);
+  body.scale.set(1,1.05,1.35); body.castShadow=true; toucan.add(body);
+  // pecho blanco
+  const chest=new THREE.Mesh(new THREE.SphereGeometry(.78,16,14),white);
+  chest.scale.set(1,1,1.15); chest.position.set(0,.15,.9); toucan.add(chest);
+  // cabeza
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.66,18,16),black);
+  head.position.set(0,.55,1.15); head.castShadow=true; toucan.add(head);
+  // garganta blanca
+  const throat=new THREE.Mesh(new THREE.SphereGeometry(.5,14,12),white);
+  throat.scale.set(1,.9,.8); throat.position.set(0,.35,1.55); toucan.add(throat);
+
+  // PICO (gran pico del tucán toco)
+  const beakU=new THREE.Mesh(new THREE.ConeGeometry(.5,2.7,16),orange);
+  beakU.rotation.x=Math.PI/2; beakU.position.set(0,.62,2.35); beakU.scale.set(1,1,.8);
+  toucan.add(beakU);
+  const beakL=new THREE.Mesh(new THREE.ConeGeometry(.42,2.5,16),orange);
+  beakL.rotation.x=Math.PI/2; beakL.position.set(0,.38,2.25); beakL.scale.set(1,1,.7);
+  toucan.add(beakL);
+  const beakBase=new THREE.Mesh(new THREE.TorusGeometry(.5,.14,10,18),redB);
+  beakBase.position.set(0,.5,1.55); toucan.add(beakBase);
+  const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.18,.5,12),black);
+  beakTip.rotation.x=Math.PI/2; beakTip.position.set(0,.55,3.55); toucan.add(beakTip);
+
+  // ojo + piel celeste
+  [[-.34,''],[.34,'']].forEach(([sx])=>{
+    const skin=new THREE.Mesh(new THREE.SphereGeometry(.26,12,12),teal);
+    skin.scale.set(1,1,.5); skin.position.set(sx,.62,1.55); toucan.add(skin);
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.13,12,12),
+      new THREE.MeshBasicMaterial({color:0x0a0a0a}));
+    eye.position.set(sx,.64,1.72); toucan.add(eye);
+    const sh=new THREE.Mesh(new THREE.SphereGeometry(.04,8,8),
+      new THREE.MeshBasicMaterial({color:0xffffff}));
+    sh.position.set(sx+.03,.7,1.82); toucan.add(sh);
+  });
+
+  // ALAS (pivotes para aletear)
+  function wing(side){
+    const pivot=new THREE.Group(); pivot.position.set(side*.85,.2,.1); toucan.add(pivot);
+    const w1=new THREE.Mesh(new THREE.BoxGeometry(1.9,.16,1.1),black);
+    w1.position.set(side*1.0,0,0); pivot.add(w1);
+    const tip=new THREE.Mesh(new THREE.BoxGeometry(1.1,.14,.8),
+      new THREE.MeshStandardMaterial({color:0x111,roughness:.5}));
+    tip.position.set(side*1.9,-.05,-.2); pivot.add(tip);
+    // pluma amarilla/roja (guiño Formosa)
+    const acc=new THREE.Mesh(new THREE.BoxGeometry(.5,.15,.7),
+      new THREE.MeshStandardMaterial({color:0xffcf3f}));
+    acc.position.set(side*.6,.02,.35); pivot.add(acc);
+    return pivot;
+  }
+  wings.l=wing(-1); wings.r=wing(1);
+
+  // cola
+  const tail=new THREE.Mesh(new THREE.BoxGeometry(.9,.2,1.6),black);
+  tail.position.set(0,.35,-1.4); tail.rotation.x=.5; toucan.add(tail);
+  const tailW=new THREE.Mesh(new THREE.BoxGeometry(.9,.05,.6),white);
+  tailW.position.set(0,.05,-1.8); tailW.rotation.x=.5; toucan.add(tailW);
+
+  // patas (para agarrarse al posarse)
+  feetGrip=new THREE.Group(); toucan.add(feetGrip);
+  [[-.35],[.35]].forEach(([sx])=>{
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.5,8),orange);
+    leg.position.set(sx,-1.05,.2); feetGrip.add(leg);
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(.5,.1,.5),orange);
+    foot.position.set(sx,-1.3,.3); feetGrip.add(foot);
+  });
+
+  toucan.scale.set(1.35,1.35,1.35);
+  toucan.position.copy(maquetas[0].perchPoint());
+  scene.add(toucan);
+}
+
+/* ============================================================
+   VUELO DEL TUCÁN  (modo AUTO + modo MANUAL)
+   ============================================================ */
+const tour = { i:0, phase:'perch', t:0, timer:1.2, dur:2.6,
+               from:new THREE.Vector3(), to:new THREE.Vector3(), heading:Math.PI };
+const control = { mode:'auto' };            // 'auto' | 'manual'
+let guided = false;                          // vuelo dirigido a una maqueta
+const keys = { fwd:0, back:0, left:0, right:0, up:0, down:0 };
+const flight = { vel:new THREE.Vector3(), heading:Math.PI, flap:0 };
+const camState = { mode:'overview', idx:0 };   // 'overview' | 'focus' | 'follow'
+let lastUserCam = -10;
+
+function setMode(m){
+  control.mode=m;
+  const btn=document.getElementById('modeBtn');
+  const pads=document.getElementById('pads');
+  const hA=document.getElementById('hintAuto'), hM=document.getElementById('hintManual');
+  if(m==='manual'){
+    guided=false; tour.phase='free';
+    flight.heading=toucan.rotation.y; flight.vel.set(0,0,0);
+    btn.textContent='🤖 Auto'; pads.classList.add('show');
+    hA.style.display='none'; hM.style.display='block';
+  }else{
+    const idx=nearestMaqueta().idx;
+    tour.i=idx; tour.phase='perch'; tour.timer=2.4; guided=false;
+    toucan.position.copy(maquetas[idx].perchPoint());
+    toucan.rotation.set(0, maquetas[idx].data.z>0?Math.PI:0, 0);
+    flight.vel.set(0,0,0);
+    btn.textContent='🕹 Manejar'; pads.classList.remove('show');
+    hA.style.display='block'; hM.style.display='none';
+  }
+}
+
+function flyGuided(idx){
+  guided=true; tour.i=idx;
+  tour.from=toucan.position.clone();
+  tour.to=maquetas[idx].perchPoint().clone();
+  tour.t=0;
+  const d=new THREE.Vector3().subVectors(tour.to,tour.from);
+  tour.dur=Math.max(1.4,Math.min(4,d.length()/28));
+  hideEnter(); highlightMenu(idx);
+}
+
+function nearestMaqueta(){
+  let best=0,bd=1e9;
+  maquetas.forEach((m,i)=>{const p=m.perchPoint();
+    const d=Math.hypot(p.x-toucan.position.x,p.z-toucan.position.z);
+    if(d<bd){bd=d;best=i;}});
+  return {idx:best,dist:bd};
+}
+
+function updateWings(dt,intensity){
+  flight.flap += dt*(6+intensity*16);
+  const amp=0.15+intensity*0.8;
+  const f=Math.sin(flight.flap)*amp;
+  wings.l.rotation.z= 0.15+f; wings.r.rotation.z=-0.15-f;
+}
+
+/* ---- AUTO: patrulla secuencial ---- */
+function updateAuto(dt){
+  const t=clock.getElapsedTime();
+  updateWings(dt,0.05);
+  toucan.position.y=maquetas[tour.i].perchPoint().y+Math.sin(t*2)*0.05;
+  feetGrip.visible=true;
+  camState.mode='focus'; camState.idx=tour.i;      // zoom + de frente
+  tour.timer-=dt;
+  if(tour.timer<=0) flyGuided((tour.i+1)%maquetas.length);
+}
+
+/* ---- GUIADO: vuela en arco hacia tour.to ---- */
+function updateGuided(dt){
+  updateWings(dt,1);
+  camState.mode='overview';                         // panorámica mientras vuela
+  tour.t+=dt/tour.dur;
+  const e=Math.min(1,tour.t);
+  const ease=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;
+  const p=new THREE.Vector3().lerpVectors(tour.from,tour.to,ease);
+  p.y+=Math.sin(Math.PI*e)*9;
+  toucan.position.copy(p);
+  const dir=new THREE.Vector3(tour.to.x-tour.from.x,0,tour.to.z-tour.from.z);
+  const targetH=Math.atan2(dir.x,dir.z);
+  tour.heading+=shortestAngle(tour.heading,targetH)*Math.min(1,dt*6);
+  toucan.rotation.set(Math.cos(e*Math.PI)*0.18, tour.heading, -Math.sin(e*Math.PI)*0.25);
+  feetGrip.visible=false;
+  if(e>=1){
+    guided=false;
+    toucan.rotation.set(0, maquetas[tour.i].data.z>0?Math.PI:0, 0);
+    flight.heading=toucan.rotation.y;
+    setEnter(maquetas[tour.i]); highlightMenu(tour.i);
+    if(control.mode==='auto'){ tour.phase='perch'; tour.timer=2.8; }
+    else { tour.phase='free'; flight.vel.set(0,0,0); }
+  }
+}
+
+/* ---- MANUAL: el usuario maneja ---- */
+function updateManual(dt){
+  const turn=keys.left-keys.right;
+  const thrust=keys.fwd-keys.back;
+  const climb=keys.up-keys.down;
+  flight.heading += turn*2.1*dt;
+  const fwd=new THREE.Vector3(Math.sin(flight.heading),0,Math.cos(flight.heading));
+  flight.vel.addScaledVector(fwd, thrust*30*dt);
+  flight.vel.y += climb*22*dt;
+  flight.vel.multiplyScalar(0.93);
+  toucan.position.addScaledVector(flight.vel,dt);
+  toucan.position.x=Math.max(-72,Math.min(72,toucan.position.x));
+  toucan.position.z=Math.max(-48,Math.min(48,toucan.position.z));
+  toucan.position.y=Math.max(2.4,Math.min(48,toucan.position.y));
+  const hs=Math.hypot(flight.vel.x,flight.vel.z);
+  toucan.rotation.y=flight.heading;
+  toucan.rotation.z=-turn*0.35;
+  toucan.rotation.x=-Math.max(-.4,Math.min(.4,flight.vel.y*0.05));
+  const intensity=Math.min(1,(hs+Math.abs(flight.vel.y))/12 + ((thrust||climb)?0.4:0));
+  updateWings(dt,intensity);
+  feetGrip.visible = hs<1.2 && Math.abs(flight.vel.y)<1.2;
+  // ¿posarse en una maqueta cercana?
+  const nm=nearestMaqueta(); const m=maquetas[nm.idx]; const pp=m.perchPoint();
+  const dy=Math.abs(toucan.position.y-pp.y);
+  if(nm.dist<9 && dy<9){
+    tour.i=nm.idx; setEnter(m); highlightMenu(nm.idx);
+    camState.mode='focus'; camState.idx=nm.idx;     // zoom + de frente
+    if(nm.dist<4 && hs<3 && dy<4 && thrust===0 && climb===0){
+      toucan.position.lerp(pp,0.12); flight.vel.multiplyScalar(0.6); toucan.rotation.z*=0.8;
+    }
+  } else { hideEnter(); highlightMenu(-1); camState.mode='follow'; }
+}
+
+function updateFlight(dt){
+  if(guided) updateGuided(dt);
+  else if(control.mode==='auto') updateAuto(dt);
+  else updateManual(dt);
+}
+
+/* cámara según estado: enfoca de frente con zoom / panorámica / sigue al tucán */
+function applyCamera(dt){
+  const now=clock.getElapsedTime();
+  const userActive=(now-lastUserCam)<2.2;   // si el usuario toca, la cámara lo respeta
+  let gT,gR,gPhi,gTheta,forceTheta=true;
+
+  if(camState.mode==='focus'){
+    const m=maquetas[camState.idx];
+    gT=new THREE.Vector3(m.data.x, m.baseTop*0.45+2, m.data.z);
+    gR=27; gPhi=1.12;                          // zoom cerrado (doble)
+    gTheta = m.data.z>0 ? Math.PI : 0;         // de frente (lado del río)
+  }else if(camState.mode==='follow'){
+    gT=new THREE.Vector3(toucan.position.x,
+        Math.max(2,Math.min(20,toucan.position.y-2)), toucan.position.z);
+    gR=42; gPhi=1.06; gTheta=flight.heading+Math.PI;
+  }else{ // overview
+    gT=new THREE.Vector3(0,6,0); gR=96; gPhi=1.02; forceTheta=false;
+  }
+
+  if(userActive){
+    if(camState.mode!=='overview') orbit.target.lerp(gT, Math.min(1,dt*1.6));
+    placeCamera(); return;
+  }
+  const s=Math.min(1,dt*2.4);
+  orbit.target.lerp(gT,s);
+  orbit.radius += (gR-orbit.radius)*s;
+  orbit.phi    += (gPhi-orbit.phi)*s;
+  if(forceTheta){ orbit.theta += shortestAngle(orbit.theta,gTheta)*s; }
+  else { orbit.autoIdle+=dt; if(orbit.autoIdle>4) orbit.theta+=dt*0.04; }
+  placeCamera();
+}
+function shortestAngle(a,b){let d=(b-a)%(Math.PI*2); if(d>Math.PI)d-=Math.PI*2; if(d<-Math.PI)d+=Math.PI*2; return d;}
+
+/* ---- entrada: teclado + pad en pantalla + botón de modo ---- */
+function setupControls(){
+  const map={ArrowUp:'fwd',KeyW:'fwd',ArrowDown:'back',KeyS:'back',
+    ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
+    Space:'up',KeyC:'down',ShiftLeft:'down',ShiftRight:'down'};
+  addEventListener('keydown',e=>{
+    if(e.code==='Enter'){ if(currentURL) window.open(currentURL,'_blank','noopener'); return; }
+    const k=map[e.code]; if(k){ if(control.mode!=='manual') setMode('manual');
+      keys[k]=1; e.preventDefault(); }
+  });
+  addEventListener('keyup',e=>{ const k=map[e.code]; if(k){ keys[k]=0; e.preventDefault(); } });
+
+  document.querySelectorAll('.pk').forEach(b=>{
+    const k=b.dataset.k;
+    const on=ev=>{ ev.preventDefault(); if(control.mode!=='manual') setMode('manual'); keys[k]=1; b.classList.add('act'); };
+    const off=ev=>{ ev.preventDefault(); keys[k]=0; b.classList.remove('act'); };
+    b.addEventListener('pointerdown',on);
+    b.addEventListener('pointerup',off);
+    b.addEventListener('pointerleave',off);
+    b.addEventListener('pointercancel',off);
+  });
+
+  document.getElementById('modeBtn').addEventListener('click',()=>{
+    setMode(control.mode==='auto'?'manual':'auto');
+  });
+}
+
+/* ============================================================
+   UI: botón Ingresar + menú
+   ============================================================ */
+const enterEl=document.getElementById('enter');
+const enterName=document.getElementById('enterName');
+let currentURL=null;
+function setEnter(m){
+  currentURL=m.data.url; enterName.textContent=m.data.place;
+  enterEl.classList.add('show');
+}
+function hideEnter(){ enterEl.classList.remove('show'); }
+document.getElementById('enterBtn').addEventListener('click',()=>{
+  if(currentURL) window.open(currentURL,'_blank','noopener');
+});
+
+function buildMenu(){
+  const ul=document.getElementById('menuList');
+  LUGARES.forEach((L,i)=>{
+    const li=document.createElement('li'); li.dataset.i=i;
+    li.innerHTML=`<span class="dot" style="background:#${new THREE.Color(L.color).getHexString()}"></span>
+      <span class="nm"><b>${L.place}</b>${L.n?`<small>${L.n}</small>`:''}</span><span class="go">↗</span>`;
+    li.addEventListener('click',(ev)=>{
+      if(ev.target.classList.contains('go')){ window.open(L.url,'_blank','noopener'); return; }
+      flyGuided(i);
+    });
+    ul.appendChild(li);
+  });
+  const head=document.getElementById('menuHead'), menu=document.getElementById('menu'),
+        arrow=document.getElementById('menuArrow');
+  head.addEventListener('click',()=>{ menu.classList.toggle('closed');
+    arrow.textContent=menu.classList.contains('closed')?'▾':'▴'; });
+}
+function highlightMenu(i){
+  document.querySelectorAll('#menuList li').forEach(li=>
+    li.classList.toggle('active', +li.dataset.i===i));
+}
+
+/* ============================================================
+   INTERACCIÓN: órbita + selección
+   ============================================================ */
+function addPointerEvents(){
+  const el=renderer.domElement;
+  el.addEventListener('pointerdown',e=>{
+    dragging=true; moved=false; lastX=e.clientX; lastY=e.clientY;
+    orbit.autoIdle=0; el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove',e=>{
+    updateHover(e);
+    if(!dragging) return;
+    const dx=e.clientX-lastX, dy=e.clientY-lastY;
+    if(Math.abs(dx)+Math.abs(dy)>4) moved=true;
+    orbit.theta -= dx*0.005;
+    orbit.phi   -= dy*0.005;
+    orbit.phi=Math.max(0.16,Math.min(1.45,orbit.phi));
+    lastX=e.clientX; lastY=e.clientY; lastUserCam=clock.getElapsedTime(); placeCamera();
+  });
+  el.addEventListener('pointerup',e=>{
+    dragging=false;
+    if(!moved) trySelect(e);
+  });
+  el.addEventListener('wheel',e=>{
+    e.preventDefault();
+    orbit.radius*= (1+Math.sign(e.deltaY)*0.08);
+    orbit.radius=Math.max(orbit.minR,Math.min(orbit.maxR,orbit.radius));
+    lastUserCam=clock.getElapsedTime(); placeCamera();
+  },{passive:false});
+
+  // touch pinch
+  el.addEventListener('touchstart',e=>{
+    if(e.touches.length===2){ pinchDist=touchDist(e); dragging=false; }
+  },{passive:false});
+  el.addEventListener('touchmove',e=>{
+    if(e.touches.length===2){
+      e.preventDefault();
+      const d=touchDist(e); const k=pinchDist/d;
+      orbit.radius=Math.max(orbit.minR,Math.min(orbit.maxR,orbit.radius*k));
+      pinchDist=d; lastUserCam=clock.getElapsedTime(); placeCamera();
+    }
+  },{passive:false});
+}
+function touchDist(e){const a=e.touches[0],b=e.touches[1];
+  return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);}
+
+function placeCamera(){
+  const p=orbit;
+  camera.position.set(
+    p.target.x + p.radius*Math.sin(p.phi)*Math.sin(p.theta),
+    p.target.y + p.radius*Math.cos(p.phi),
+    p.target.z + p.radius*Math.sin(p.phi)*Math.cos(p.theta)
+  );
+  camera.lookAt(p.target);
+}
+
+function ndc(e){ pointer.x=(e.clientX/innerWidth)*2-1; pointer.y=-(e.clientY/innerHeight)*2+1; }
+function updateHover(e){
+  ndc(e); raycaster.setFromCamera(pointer,camera);
+  const hits=raycaster.intersectObjects(maquetas.map(m=>m.group),true);
+  const rec = hits.length ? hits[0].object.userData.maqueta : null;
+  if(rec!==hovered){
+    hovered=rec;
+    renderer.domElement.style.cursor = rec ? 'pointer' : 'grab';
+  }
+}
+function trySelect(e){
+  ndc(e); raycaster.setFromCamera(pointer,camera);
+  const hits=raycaster.intersectObjects(maquetas.map(m=>m.group),true);
+  if(hits.length){
+    const rec=hits[0].object.userData.maqueta;
+    const idx=maquetas.indexOf(rec);
+    if(control.mode==='auto') flyGuided(idx);
+    else { tour.i=idx; highlightMenu(idx); }
+    setEnter(rec);
+    // abrir el enlace del lugar
+    window.open(rec.data.url,'_blank','noopener');
+  }
+}
+
+/* ============================================================
+   LOOP
+   ============================================================ */
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(0.05,clock.getDelta());
+  const t=clock.getElapsedTime();
+
+  // oleaje del río
+  const pos=waterGeo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i), y=pos.getY(i);
+    const z=Math.sin(x*0.15+t*1.3)*0.5 + Math.cos(y*0.35+t*1.6)*0.3
+          + Math.sin((x+y)*0.1 - t*1.1)*0.22;
+    pos.setZ(i,z);
+  }
+  pos.needsUpdate=true; waterGeo.computeVertexNormals();
+
+  // brillo pulsante + animaciones temáticas de cada maqueta
+  maquetas.forEach((m,i)=>{
+    const on = (camState.mode==='focus' && i===camState.idx);
+    const target = on ? (0.4+Math.sin(t*3)*0.22) : 0.0;
+    m.glow.emissiveIntensity += (target-m.glow.emissiveIntensity)*0.1;
+    const ud=m.group.userData;
+    if(ud.flag){ ud.flag.rotation.z=Math.sin(t*3+(ud.flagPh||0))*0.16;
+                 ud.flag.rotation.y=Math.sin(t*2+(ud.flagPh||0))*0.18; }
+    if(ud.fire){ ud.fire.forEach((f,k)=>{ f.scale.set(1,1+Math.sin(t*12+k*1.7)*0.28,1);
+                 f.material.emissiveIntensity=0.85+Math.sin(t*16+k)*0.45; }); }
+    if(ud.lamps){ ud.lamps.forEach((l,k)=> l.material.emissiveIntensity=0.6+Math.sin(t*4+k)*0.35); }
+    if(ud.smoke){ ud.smoke.forEach(s=>{ s.position.y+=dt*0.6; s.material.opacity-=dt*0.11;
+                 if(s.material.opacity<=0.04){ s.position.y=s.userData.base; s.material.opacity=0.5; } }); }
+    if(ud.mill) ud.mill.rotation.z += dt*1.2;
+  });
+
+  updateFlight(dt);
+
+  // etiquetas miran a cámara (los sprites ya lo hacen); leve flotar
+  labels.forEach((l,i)=>{ l.position.y = maquetas[i].baseTop+3 + Math.sin(t*1.5+i)*0.12; });
+
+  applyCamera(dt);
+
+  renderer.render(scene,camera);
+}
+
+function onResize(){
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+}
+
+/* util canvas */
+function roundRect(x,X,Y,W,H,r){
+  x.beginPath(); x.moveTo(X+r,Y);
+  x.arcTo(X+W,Y,X+W,Y+H,r); x.arcTo(X+W,Y+H,X,Y+H,r);
+  x.arcTo(X,Y+H,X,Y,r); x.arcTo(X,Y,X+W,Y,r); x.closePath();
+}
+
+/* ---- ARRANQUE (al final: todos los const ya están inicializados) ---- */
+init();
+animate();
+</script>
+</body>
+</html>
